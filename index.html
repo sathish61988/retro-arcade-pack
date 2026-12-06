@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b18" />
+  <title>TapZone Retro Arcade Pack</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://sad.adsgram.ai/js/sad.min.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- TOP ARCADE HUD -->
+    <header class="top-bar" aria-label="Arcade HUD">
+      <div class="hud-left">
+        <button id="btnOpenHub" class="hud-chip-btn" type="button" title="All 10 Games" aria-label="Switch Game">
+          <span>🕹️</span>
+          <span id="hudGameShort">ARCADE</span>
+        </button>
+      </div>
+
+      <div class="hud-center" aria-live="polite">
+        <div class="hud-stat">
+          <span class="hud-lbl">SCORE</span>
+          <strong id="hudScore" class="hud-val">0</strong>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-lbl">STAGE</span>
+          <strong id="hudStage" class="hud-val">1</strong>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-lbl">TIME</span>
+          <strong id="hudTimer" class="hud-val">00:00</strong>
+        </div>
+        <div class="hud-stat hud-coins">
+          <span class="hud-lbl">COINS</span>
+          <strong id="hudCoins" class="hud-val">0</strong>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btnPauseGame" class="icon-btn" type="button" title="Pause Game" aria-label="Pause Game">⏸</button>
+        <button id="btnMute" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound" aria-pressed="false">🔊</button>
+      </div>
+    </header>
+
+    <!-- GAME CANVAS STAGE -->
+    <main class="stage-wrap" aria-label="Arcade Screen">
+      <div class="crt-bezel">
+        <canvas id="gameCanvas" width="480" height="360"></canvas>
+        <div id="hudBanner" class="hud-banner hidden" aria-live="polite"></div>
+      </div>
+    </main>
+
+    <!-- RESPONSIVE VIRTUAL TOUCH CONTROLLER -->
+    <footer id="touchControls" class="touch-controls" aria-label="Arcade Controls">
+      <div class="dpad-zone" id="dpadZone" aria-label="Directional Pad">
+        <div class="dpad-base">
+          <div class="dpad-cross-v"></div>
+          <div class="dpad-cross-h"></div>
+          <div class="dpad-center-dot"></div>
+          <span class="dpad-arrow dpad-up" data-dir="up">▲</span>
+          <span class="dpad-arrow dpad-down" data-dir="down">▼</span>
+          <span class="dpad-arrow dpad-left" data-dir="left">◀</span>
+          <span class="dpad-arrow dpad-right" data-dir="right">▶</span>
+        </div>
+      </div>
+
+      <div class="center-pad">
+        <div id="hudLivesBar" class="lives-pill">❤️❤️❤️</div>
+        <div id="hudWeaponBar" class="weapon-pill">STD</div>
+      </div>
+
+      <div class="action-zone" aria-label="Action Buttons">
+        <button id="btnActC" class="arc-btn arc-btn-c" type="button" data-btn="c">
+          <span class="arc-btn-key">C</span>
+          <span id="lblActC" class="arc-btn-lbl">SPEC</span>
+        </button>
+        <button id="btnActB" class="arc-btn arc-btn-b" type="button" data-btn="b">
+          <span class="arc-btn-key">B</span>
+          <span id="lblActB" class="arc-btn-lbl">FIRE</span>
+        </button>
+        <button id="btnActA" class="arc-btn arc-btn-a" type="button" data-btn="a">
+          <span class="arc-btn-key">A</span>
+          <span id="lblActA" class="arc-btn-lbl">JUMP</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 10-GAME ARCADE HUB MODAL -->
+  <div id="hubModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="hubTitle">
+    <div class="modal-card hub-card">
+      <div class="modal-eyebrow">TAPZONE RETRO ARCADE • 10-IN-1</div>
+      <h1 id="hubTitle" class="modal-title">SELECT CARTRIDGE</h1>
+      <p class="modal-sub">Win stages to earn <strong>+10 🪙 Coins</strong> synced to your TapZone wallet!</p>
+      <div id="hubGrid" class="hub-grid"></div>
+      <button id="btnCloseHub" class="arcade-btn arcade-btn-sec hidden" type="button">Resume Current Game</button>
+    </div>
+  </div>
+
+  <!-- START / BRIEFING MODAL -->
+  <div id="startModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="startTitle">
+    <div class="modal-card">
+      <div id="startGenre" class="modal-eyebrow">RETRO ARCADE</div>
+      <h2 id="startTitle" class="modal-title">CONTRA COMMANDO</h2>
+      <p id="startDesc" class="modal-sub">Run &amp; gun shooter with spread gun &amp; end boss.</p>
+      <div class="stats-row">
+        <div class="stat-box">
+          <span>BEST</span>
+          <strong id="startBest">0</strong>
+        </div>
+        <div class="stat-box">
+          <span>REWARD</span>
+          <strong>+10 🪙</strong>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="btnStartPlay" class="arcade-btn arcade-btn-play" type="button">▶ START MISSION</button>
+        <button id="btnStartSwitch" class="arcade-btn arcade-btn-sec" type="button">🕹️ Switch Cartridge</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STAGE CLEAR / WIN MODAL -->
+  <div id="winModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+    <div class="modal-card">
+      <div class="modal-eyebrow">MISSION ACCOMPLISHED!</div>
+      <h2 id="winTitle" class="modal-title">STAGE CLEARED!</h2>
+      <div class="reward-pill">+10 🪙 COINS ADDED</div>
+      <div class="stats-row">
+        <div class="stat-box">
+          <span>SCORE</span>
+          <strong id="winScore">0</strong>
+        </div>
+        <div class="stat-box">
+          <span>TIME</span>
+          <strong id="winTime">00:00</strong>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="btnNextStage" class="arcade-btn arcade-btn-play" type="button">▶ NEXT STAGE</button>
+        <button id="btnWinHub" class="arcade-btn arcade-btn-sec" type="button">🕹️ All 10 Games</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER MODAL -->
+  <div id="gameOverModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle">
+    <div class="modal-card">
+      <div class="modal-eyebrow">CONTINUE?</div>
+      <h2 id="gameOverTitle" class="modal-title">GAME OVER</h2>
+      <div class="stats-row">
+        <div class="stat-box">
+          <span>SCORE</span>
+          <strong id="goScore">0</strong>
+        </div>
+        <div class="stat-box">
+          <span>BEST</span>
+          <strong id="goBest">0</strong>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="btnPlayAgain" class="arcade-btn arcade-btn-play" type="button">🔄 PLAY AGAIN</button>
+        <button id="btnGoHub" class="arcade-btn arcade-btn-sec" type="button">🕹️ All 10 Games</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="presence.js" data-game="Retro Arcade"></script>
+  <script src="tz-nav-pause.js"></script>
+  <script src="games.js"></script>
+</body>
+</html>
