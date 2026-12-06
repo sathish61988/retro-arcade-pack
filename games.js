@@ -454,10 +454,30 @@
   /* ============================================================================
    * 4. DOM & INPUT ENGINE (MULTI-TOUCH D-PAD + A/B/C + KEYBOARD)
    * ========================================================================== */
-  const W = 480;
+  let W = 480;
   const H = 360;
   const canvas = document.getElementById("gameCanvas");
+  const crtBezel = document.getElementById("crtBezel");
   const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+
+  function resizeArenaCanvas() {
+    if (!crtBezel) return;
+    const rect = crtBezel.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    const nextW = Math.max(320, Math.min(720, Math.round(H * (rect.width / rect.height))));
+    if (nextW !== W || canvas.width !== nextW || canvas.height !== H) {
+      W = nextW;
+      canvas.width = W;
+      canvas.height = H;
+      ctx.imageSmoothingEnabled = false;
+    }
+  }
+  resizeArenaCanvas();
+  if (typeof ResizeObserver === "function" && crtBezel) {
+    new ResizeObserver(resizeArenaCanvas).observe(crtBezel);
+  }
+  window.addEventListener("resize", resizeArenaCanvas);
 
   const dom = {
     hudGameShort: document.getElementById("hudGameShort"),
@@ -898,9 +918,46 @@
     return v < lo ? lo : v > hi ? hi : v;
   }
 
+  function draw16BitHud(boss = null, bossLabel = "BOSS") {
+    // 16-bit hearts (top-left)
+    const hearts = Math.max(0, Math.min(5, appState.lives));
+    for (let i = 0; i < hearts; i++) {
+      window.RetroSprites?.draw(ctx, "heart", 10 + i * 18, 10, false, 0, 14, 12);
+    }
+    // Active weapon badge (top-right)
+    const wpn = appState.weaponLabel || "STD";
+    ctx.fillStyle = "rgba(6, 9, 20, 0.82)";
+    ctx.fillRect(W - 86, 8, 78, 18);
+    ctx.strokeStyle = "#00f0ff";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(W - 86, 8, 78, 18);
+    ctx.fillStyle = "#00f0ff";
+    ctx.font = "bold 10px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(wpn, W - 47, 20);
+
+    // Boss health bar (top-center)
+    if (boss && boss.active) {
+      const bw = Math.min(180, W - 180);
+      const bx = Math.round((W - bw) / 2);
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(bx, 10, bw, 12);
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx, 10, bw, 12);
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(bx + 2, 12, Math.max(0, (bw - 4) * (boss.hp / boss.maxHp)), 8);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 8px monospace";
+      ctx.fillText(bossLabel, W / 2, 19);
+    }
+  }
+
   function makeFxSystem() {
     const particles = [];
     const texts = [];
+    const explosions = [];
+    const muzzles = [];
     return {
       burst(x, y, color, count = 10, speed = 130) {
         for (let i = 0; i < count; i++) {
@@ -918,6 +975,25 @@
           });
         }
       },
+      explode(x, y, size = 28) {
+        explosions.push({ x, y, life: 0, maxLife: 0.36, size });
+        this.burst(x, y, "#fbbf24", 8, 140);
+      },
+      muzzle(x, y, flipX = false) {
+        muzzles.push({ x, y, flipX, life: 0.08 });
+      },
+      smoke(x, y, color = "#94a3b8") {
+        particles.push({
+          x,
+          y,
+          vx: (Math.random() - 0.5) * 24,
+          vy: -18 - Math.random() * 20,
+          life: 0.32,
+          maxLife: 0.32,
+          color,
+          size: 3 + Math.random() * 2
+        });
+      },
       popText(x, y, text, color = "#fbbf24") {
         texts.push({ x, y, text, color, life: 0.85 });
       },
@@ -928,6 +1004,14 @@
           p.y += p.vy * dt;
           p.life -= dt;
           if (p.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = explosions.length - 1; i >= 0; i--) {
+          explosions[i].life += dt;
+          if (explosions[i].life >= explosions[i].maxLife) explosions.splice(i, 1);
+        }
+        for (let i = muzzles.length - 1; i >= 0; i--) {
+          muzzles[i].life -= dt;
+          if (muzzles[i].life <= 0) muzzles.splice(i, 1);
         }
         for (let i = texts.length - 1; i >= 0; i--) {
           const t = texts[i];
@@ -940,15 +1024,22 @@
         for (const p of particles) {
           ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
           ctx.fillStyle = p.color;
-          ctx.fillRect(p.x - camX, p.y, p.size, p.size);
+          ctx.fillRect(Math.round(p.x - camX), Math.round(p.y), p.size, p.size);
         }
         ctx.globalAlpha = 1;
+        for (const ex of explosions) {
+          const frameIdx = Math.min(3, Math.floor((ex.life / ex.maxLife) * 4));
+          window.RetroSprites?.draw(ctx, "explosion", ex.x - camX - ex.size / 2, ex.y - ex.size / 2, false, frameIdx, ex.size, ex.size);
+        }
+        for (const m of muzzles) {
+          window.RetroSprites?.draw(ctx, "muzzle", m.x - camX - 5, m.y - 5, m.flipX, 0, 12, 10);
+        }
         ctx.font = "bold 11px monospace";
         ctx.textAlign = "center";
         for (const t of texts) {
           ctx.globalAlpha = Math.min(1, t.life * 1.6);
           ctx.fillStyle = t.color;
-          ctx.fillText(t.text, t.x - camX, t.y);
+          ctx.fillText(t.text, Math.round(t.x - camX), Math.round(t.y));
         }
         ctx.globalAlpha = 1;
       }
@@ -1072,8 +1163,11 @@
       const bx = player.x + player.w / 2;
       const by = player.y + (player.inTank ? 10 : 12);
 
+      const mx = player.dir > 0 ? player.x + player.w + 4 : player.x - 6;
+      fx.muzzle(mx, by, player.dir < 0);
+
       if (wpn === "TANK") {
-        bullets.push({ x: bx, y: by, vx: player.dir * 340, vy: -80, r: 6, dmg: 3, grav: 240, color: "#fbbf24" });
+        bullets.push({ x: bx, y: by, vx: player.dir * 340, vy: -80, r: 6, dmg: 3, grav: 240, smoke: true, color: "#fbbf24" });
         audio.sfx("explosion");
         player.fireCd = 0.34;
       } else if (wpn === "S") {
@@ -1092,7 +1186,7 @@
         audio.sfx("spread");
         player.fireCd = 0.24;
       } else if (wpn === "RKT") {
-        bullets.push({ x: bx, y: by, vx: dx * 320, vy: dy * 320, r: 6, dmg: 3, color: "#f97316" });
+        bullets.push({ x: bx, y: by, vx: dx * 320, vy: dy * 320, r: 6, dmg: 3, smoke: true, color: "#f97316" });
         audio.sfx("spread");
         player.fireCd = 0.28;
       } else if (wpn === "R" || wpn === "H") {
@@ -1218,6 +1312,7 @@
           if (b.grav) b.vy += b.grav * dt;
           b.x += b.vx * dt;
           b.y += b.vy * dt;
+          if (b.smoke && Math.random() < 0.55) fx.smoke(b.x, b.y);
           if (b.x < camX - 20 || b.x > camX + W + 20 || b.y > groundY + 10 || b.y < -20) {
             bullets.splice(i, 1);
             continue;
@@ -1231,7 +1326,7 @@
               fx.burst(b.x, b.y, "#fbbf24", 5);
               if (en.hp <= 0) {
                 audio.sfx("explosion");
-                fx.burst(en.x + en.w / 2, en.y + en.h / 2, "#f97316", 12);
+                fx.explode(en.x + en.w / 2, en.y + en.h / 2, 30);
                 appState.score += 120;
                 updateHudDom();
                 enemies.splice(j, 1);
@@ -1245,7 +1340,7 @@
             fx.burst(b.x, b.y, "#00f0ff", 6);
             if (boss.hp <= 0) {
               audio.sfx("explosion");
-              fx.burst(boss.x + boss.w / 2, boss.y + boss.h / 2, "#fbbf24", 30, 220);
+              fx.explode(boss.x + boss.w / 2, boss.y + boss.h / 2, 64);
               appState.score += 1000;
               updateHudDom();
               triggerStageClear();
@@ -1306,99 +1401,123 @@
       },
 
       draw() {
-        // Sky + parallax hills
+        const S = window.RetroSprites;
+        const animTick = Math.floor(appState.elapsedSec * 9);
+
+        // Multi-layer parallax sky & distant scenery
         const grad = ctx.createLinearGradient(0, 0, 0, H);
-        grad.addColorStop(0, isMetalSlug ? "#1e1b4b" : "#071a2f");
-        grad.addColorStop(1, isMetalSlug ? "#3b0764" : "#0b2e26");
+        grad.addColorStop(0, isMetalSlug ? "#431407" : "#071a2f");
+        grad.addColorStop(0.65, isMetalSlug ? "#9a3412" : "#0b2e26");
+        grad.addColorStop(1, isMetalSlug ? "#451a03" : "#052e16");
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, W, H);
 
-        // Parallax mountains
-        ctx.fillStyle = isMetalSlug ? "rgba(255,255,255,0.06)" : "rgba(16,185,129,0.12)";
-        for (let i = 0; i < 6; i++) {
-          const mx = ((i * 140 - camX * 0.3) % (W + 140)) - 70;
+        // Layer 1: Distant mountains / desert mesas (0.2x parallax)
+        ctx.fillStyle = isMetalSlug ? "#57260b" : "#0f3d2e";
+        for (let i = -1; i < Math.ceil(W / 140) + 2; i++) {
+          const mx = i * 140 - ((camX * 0.2) % 140);
           ctx.beginPath();
           ctx.moveTo(mx, groundY);
-          ctx.lineTo(mx + 70, 160 + (i % 2) * 35);
+          ctx.lineTo(mx + 70, 145 + (Math.abs(i) % 2) * 30);
           ctx.lineTo(mx + 140, groundY);
           ctx.fill();
         }
 
-        // Ground
-        ctx.fillStyle = isMetalSlug ? "#451a03" : "#14532d";
-        ctx.fillRect(0, groundY, W, H - groundY);
-        ctx.fillStyle = isMetalSlug ? "#d97706" : "#22c55e";
-        ctx.fillRect(0, groundY, W, 4);
+        // Layer 2: Contra animated waterfall & jungle canopy OR Metal Slug warzone ruins (0.45x parallax)
+        if (!isMetalSlug) {
+          for (let i = -1; i < Math.ceil(W / 240) + 2; i++) {
+            const wx = i * 240 - ((camX * 0.45) % 240) + 60;
+            ctx.fillStyle = "#0284c7";
+            ctx.fillRect(wx, 75, 44, groundY - 75);
+            ctx.fillStyle = "#7dd3fc";
+            for (let f = 0; f < 6; f++) {
+              const fy = 80 + ((f * 38 + appState.elapsedSec * 140) % (groundY - 85));
+              ctx.fillRect(wx + 6 + (f % 3) * 11, fy, 4, 16);
+            }
+          }
+          // Jungle canopy silhouettes
+          ctx.fillStyle = "#14532d";
+          for (let i = -1; i < Math.ceil(W / 90) + 2; i++) {
+            const tx = i * 90 - ((camX * 0.55) % 90);
+            ctx.fillRect(tx + 34, 180, 12, groundY - 180);
+            ctx.beginPath();
+            ctx.arc(tx + 40, 175, 34, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          // Ruined stone arches & sandbags
+          for (let i = -1; i < Math.ceil(W / 180) + 2; i++) {
+            const rx = i * 180 - ((camX * 0.45) % 180) + 30;
+            ctx.fillStyle = "#78350f";
+            ctx.fillRect(rx, 185, 16, groundY - 185);
+            ctx.fillRect(rx + 44, 200, 16, groundY - 200);
+            ctx.fillRect(rx - 4, 180, 68, 12);
+          }
+        }
 
-        // Platforms
-        ctx.fillStyle = "#475569";
+        // Ground & Steel Truss Bridge (Contra) / Cracked Warzone Road (Metal Slug)
+        ctx.fillStyle = isMetalSlug ? "#451a03" : "#1e293b";
+        ctx.fillRect(0, groundY, W, H - groundY);
+        ctx.fillStyle = isMetalSlug ? "#d97706" : "#64748b";
+        ctx.fillRect(0, groundY, W, 5);
+        ctx.strokeStyle = isMetalSlug ? "#78350f" : "#334155";
+        ctx.lineWidth = 2;
+        for (let bx = -((camX) % 32); bx < W + 32; bx += 32) {
+          ctx.beginPath();
+          ctx.moveTo(bx, groundY + 5);
+          ctx.lineTo(bx + 16, H);
+          ctx.lineTo(bx + 32, groundY + 5);
+          ctx.stroke();
+        }
+
+        // Platforms (steel girders)
         for (const pl of platforms) {
           if (pl.x + pl.w < camX || pl.x > camX + W) continue;
+          ctx.fillStyle = "#334155";
           ctx.fillRect(pl.x - camX, pl.y, pl.w, pl.h);
           ctx.fillStyle = "#94a3b8";
           ctx.fillRect(pl.x - camX, pl.y, pl.w, 3);
-          ctx.fillStyle = "#475569";
         }
 
-        // Powerups
+        // Flying / Glowing Powerup Capsules
         for (const p of powerups) {
           if (p.taken) continue;
-          ctx.fillStyle = "#ef4444";
-          ctx.fillRect(p.x - camX, p.y, p.w, p.h);
-          ctx.strokeStyle = "#fde047";
-          ctx.strokeRect(p.x - camX, p.y, p.w, p.h);
-          ctx.fillStyle = "#fff";
-          ctx.font = "bold 11px monospace";
-          ctx.textAlign = "center";
-          ctx.fillText(p.type[0], p.x - camX + 10, p.y + 14);
+          const bob = Math.sin(appState.elapsedSec * 5 + p.x) * 4;
+          const spr = p.type === "S" || p.type === "RKT" ? "capsule_s" : "capsule_r";
+          S?.draw(ctx, spr, p.x - camX - 2, p.y + bob, false, 0, 24, 14);
         }
 
-        // Parked Slug Tank
+        // Parked SV-001 Slug Tank
         if (tank && tank.active) {
-          ctx.fillStyle = "#eab308";
-          ctx.fillRect(tank.x - camX, tank.y + 10, tank.w, 22);
-          ctx.fillStyle = "#94a3b8";
-          ctx.fillRect(tank.x - camX + 10, tank.y, 24, 14);
-          ctx.fillRect(tank.x - camX + 32, tank.y + 4, 18, 5);
+          S?.draw(ctx, "sv001_tank", tank.x - camX - 4, tank.y - 2, false, animTick, 56, 34);
         }
 
-        // Enemies
+        // Enemies (16-bit Soldiers & Armored Turrets)
         for (const en of enemies) {
           if (en.x + en.w < camX || en.x > camX + W) continue;
-          ctx.fillStyle = en.kind === "turret" ? "#64748b" : "#dc2626";
-          ctx.fillRect(en.x - camX, en.y, en.w, en.h);
-          ctx.fillStyle = "#fde047";
-          ctx.fillRect(en.x - camX + 4, en.y + 5, 6, 5);
-        }
-
-        // Boss
-        if (boss.active) {
-          ctx.fillStyle = "#7f1d1d";
-          ctx.fillRect(boss.x - camX, boss.y, boss.w, boss.h);
-          ctx.fillStyle = "#00f0ff";
-          ctx.fillRect(boss.x - camX + 12, boss.y + 26, 20, 20);
-          // Boss HP bar
-          ctx.fillStyle = "#0f172a";
-          ctx.fillRect(W / 2 - 90, 14, 180, 10);
-          ctx.fillStyle = "#ef4444";
-          ctx.fillRect(W / 2 - 88, 16, 176 * (boss.hp / boss.maxHp), 6);
-        }
-
-        // Player
-        if (player.invuln <= 0 || Math.floor(player.invuln * 16) % 2 === 0) {
-          if (player.inTank) {
-            ctx.fillStyle = "#facc15";
-            ctx.fillRect(player.x - camX - 8, player.y + 10, 42, 24);
-            ctx.fillStyle = "#cbd5e1";
-            ctx.fillRect(player.x - camX + 4, player.y, 20, 12);
+          if (en.kind === "turret") {
+            S?.draw(ctx, "turret", en.x - camX - 4, en.y, false, 0, 36, 28);
           } else {
-            ctx.fillStyle = isMetalSlug ? "#f59e0b" : "#3b82f6";
-            ctx.fillRect(player.x - camX, player.y, player.w, player.h);
-            ctx.fillStyle = "#ef4444"; // headband
-            ctx.fillRect(player.x - camX, player.y + 3, player.w, 5);
-            ctx.fillStyle = "#e2e8f0"; // gun
-            const gx = player.dir > 0 ? player.x - camX + player.w - 2 : player.x - camX - 10;
-            ctx.fillRect(gx, player.y + 13, 12, 4);
+            S?.draw(ctx, "soldier_run", en.x - camX - 2, en.y - 2, true, animTick, 26, 34);
+          }
+        }
+
+        // Giant Mechanical Boss
+        if (boss.active) {
+          S?.draw(ctx, "contra_boss", boss.x - camX, boss.y, false, 0, boss.w, boss.h);
+        }
+
+        // Player (Bandana Commando / Slug Hero / SV-001 Tank)
+        if (player.invuln <= 0 || Math.floor(player.invuln * 16) % 2 === 0) {
+          const flip = player.dir < 0;
+          if (player.inTank) {
+            S?.draw(ctx, "sv001_tank", player.x - camX - 10, player.y, flip, player.vx !== 0 ? animTick : 0, 56, 34);
+          } else if (!player.grounded) {
+            S?.draw(ctx, "contra_jump", player.x - camX - 2, player.y + 4, flip, 0, 26, 26);
+          } else {
+            const key = isMetalSlug ? "slug_hero" : "contra_run";
+            const fr = player.vx !== 0 ? animTick : 1;
+            S?.draw(ctx, key, player.x - camX - 2, player.y - 2, flip, fr, 26, 36);
           }
         }
 
@@ -1417,6 +1536,7 @@
         }
 
         fx.draw(camX);
+        draw16BitHud(boss, isMetalSlug ? "IRON BOSS" : "CORE BOSS");
       }
     };
   }
@@ -1571,79 +1691,99 @@
       },
 
       draw() {
+        const S = window.RetroSprites;
+        const animTick = Math.floor(appState.elapsedSec * 10);
         const g = ctx.createLinearGradient(0, 0, 0, H);
         g.addColorStop(0, "#0284c7");
+        g.addColorStop(0.65, "#38bdf8");
         g.addColorStop(1, "#bae6fd");
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, W, H);
 
-        // Ground
-        ctx.fillStyle = "#166534";
-        ctx.fillRect(0, groundY, W, 14);
-        ctx.fillStyle = "#78350f";
-        ctx.fillRect(0, groundY + 14, W, H - groundY);
+        // Tropical ocean horizon & distant islands (0.2x parallax)
+        ctx.fillStyle = "#0369a1";
+        ctx.fillRect(0, groundY - 46, W, 46);
+        ctx.fillStyle = "#7dd3fc";
+        for (let i = -1; i < Math.ceil(W / 120) + 2; i++) {
+          const wx = i * 120 - ((camX * 0.2) % 120);
+          ctx.fillRect(wx + 12, groundY - 36, 48, 3);
+        }
+
+        // Swaying palm trees (0.45x parallax)
+        for (let i = -1; i < Math.ceil(W / 160) + 2; i++) {
+          const px = i * 160 - ((camX * 0.45) % 160) + 40;
+          ctx.fillStyle = "#92400e";
+          ctx.fillRect(px, groundY - 110, 10, 110);
+          ctx.fillStyle = "#16a34a";
+          ctx.beginPath();
+          ctx.ellipse(px - 14, groundY - 110, 22, 8, -0.3, 0, Math.PI * 2);
+          ctx.ellipse(px + 24, groundY - 110, 22, 8, 0.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Beach & lush grass ground
+        ctx.fillStyle = "#22c55e";
+        ctx.fillRect(0, groundY, W, 10);
+        ctx.fillStyle = "#fde68a";
+        ctx.fillRect(0, groundY + 10, W, 12);
+        ctx.fillStyle = "#92400e";
+        ctx.fillRect(0, groundY + 22, W, H - groundY);
 
         // Energy bar
         ctx.fillStyle = "#0f172a";
-        ctx.fillRect(14, 14, 150, 12);
+        ctx.fillRect(10, 28, 130, 10);
         ctx.fillStyle = player.energy > 30 ? "#22c55e" : "#ef4444";
-        ctx.fillRect(16, 16, 146 * (player.energy / 100), 8);
+        ctx.fillRect(12, 30, 126 * (player.energy / 100), 6);
         ctx.fillStyle = "#fff";
-        ctx.font = "bold 9px monospace";
+        ctx.font = "bold 8px monospace";
         ctx.textAlign = "left";
-        ctx.fillText("ENERGY", 20, 23);
+        ctx.fillText("VITALITY", 16, 36);
 
         // Goal Totem
-        ctx.fillStyle = "#f59e0b";
-        ctx.fillRect(goalX - camX, groundY - 84, 28, 84);
+        ctx.fillStyle = "#d97706";
+        ctx.fillRect(goalX - camX, groundY - 88, 28, 88);
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(goalX - camX + 4, groundY - 76, 20, 14);
         ctx.fillStyle = "#fef08a";
-        ctx.fillText("GOAL", goalX - camX + 2, groundY - 90);
+        ctx.fillText("GOAL", goalX - camX + 2, groundY - 94);
 
-        // Fruits
+        // Tropical Pineapples
         for (const f of fruits) {
           if (f.taken) continue;
-          ctx.fillStyle = "#facc15";
-          ctx.beginPath();
-          ctx.arc(f.x - camX + 9, f.y + 9, 8, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = "#16a34a";
-          ctx.fillRect(f.x - camX + 7, f.y - 2, 4, 5);
+          S?.draw(ctx, "fruit_pine", f.x - camX - 2, f.y - 2, false, 0, 22, 22);
         }
 
         // Skate pickup
         if (!skatePickup.taken) {
           ctx.fillStyle = "#ec4899";
           ctx.fillRect(skatePickup.x - camX, skatePickup.y, skatePickup.w, 8);
-          ctx.fillStyle = "#0f172a";
+          ctx.fillStyle = "#fde047";
           ctx.fillRect(skatePickup.x - camX + 3, skatePickup.y + 8, 5, 5);
           ctx.fillRect(skatePickup.x - camX + 18, skatePickup.y + 8, 5, 5);
         }
 
-        // Obstacles
+        // Obstacles (Snails, Cobras & Campfires)
         for (const ob of obstacles) {
           if (!ob.alive) continue;
-          ctx.fillStyle = ob.kind === "rock" ? "#64748b" : "#a855f7";
-          ctx.fillRect(ob.x - camX, ob.y, ob.w, ob.h);
-        }
-
-        // Axes
-        ctx.fillStyle = "#e2e8f0";
-        for (const ax of axes) {
-          ctx.fillRect(ax.x - camX - 5, ax.y - 5, 10, 10);
-        }
-
-        // Player
-        if (player.invuln <= 0 || Math.floor(player.invuln * 16) % 2 === 0) {
-          ctx.fillStyle = "#fb923c";
-          ctx.fillRect(player.x - camX, player.y, player.w, player.h);
-          ctx.fillStyle = "#fef08a";
-          ctx.fillRect(player.x - camX + 3, player.y + 2, 16, 8);
-          if (player.skateboard) {
-            ctx.fillStyle = "#ec4899";
-            ctx.fillRect(player.x - camX - 4, player.y + player.h - 4, 30, 5);
+          if (ob.kind === "rock") {
+            S?.draw(ctx, "snail", ob.x - camX, ob.y + 4, false, 0, 24, 20);
+          } else {
+            S?.draw(ctx, "cobra", ob.x - camX, ob.y + 2, true, 0, 24, 22);
           }
         }
+
+        // Spinning Stone Axes
+        for (const ax of axes) {
+          S?.draw(ctx, "axe_spin", ax.x - camX - 8, ax.y - 8, false, animTick, 16, 16);
+        }
+
+        // Islander Player
+        if (player.invuln <= 0 || Math.floor(player.invuln * 16) % 2 === 0) {
+          const spr = player.skateboard ? "islander_skate" : "islander_run";
+          S?.draw(ctx, spr, player.x - camX - 2, player.y - 2, false, animTick, 26, 34);
+        }
         fx.draw(camX);
+        draw16BitHud();
       }
     };
   }
@@ -1788,30 +1928,42 @@
       },
 
       draw() {
-        ctx.fillStyle = "#0f172a";
+        const S = window.RetroSprites;
+        const animTick = Math.floor(appState.elapsedSec * 8);
+
+        // Neon City Alley Skyline
+        const sky = ctx.createLinearGradient(0, 0, 0, laneTop);
+        sky.addColorStop(0, "#090d1a");
+        sky.addColorStop(1, "#1e1b4b");
+        ctx.fillStyle = sky;
         ctx.fillRect(0, 0, W, laneTop - 15);
-        // Neon city buildings
-        for (let i = 0; i < 8; i++) {
-          const bx = ((i * 110 - camX * 0.4) % (W + 110)) - 40;
-          ctx.fillStyle = i % 2 ? "#1e1b4b" : "#312e81";
-          ctx.fillRect(bx, 40, 80, laneTop - 55);
-          ctx.fillStyle = "#ec4899";
-          ctx.fillRect(bx + 12, 60, 14, 10);
+
+        for (let i = -1; i < Math.ceil(W / 110) + 2; i++) {
+          const bx = i * 110 - ((camX * 0.35) % 110);
+          ctx.fillStyle = Math.abs(i) % 2 ? "#1e1b4b" : "#312e81";
+          ctx.fillRect(bx, 32, 86, laneTop - 47);
+          ctx.fillStyle = Math.abs(i) % 2 ? "#ec4899" : "#00f0ff";
+          ctx.fillRect(bx + 14, 54, 22, 8);
+          ctx.fillStyle = "#fde047";
+          ctx.fillRect(bx + 48, 84, 10, 12);
+          ctx.fillRect(bx + 18, 108, 10, 12);
         }
 
-        // Street asphalt
+        // Steel bridge railing & street asphalt
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(0, laneTop - 22, W, 8);
         ctx.fillStyle = "#334155";
         ctx.fillRect(0, laneTop - 15, W, H - laneTop + 15);
         ctx.fillStyle = "#facc15";
-        for (let x = 0; x < W; x += 48) {
-          ctx.fillRect(x - (camX % 48), 265, 24, 4);
+        for (let x = -((camX) % 48); x < W + 48; x += 48) {
+          ctx.fillRect(x, 265, 24, 4);
         }
 
         // HP bar
         ctx.fillStyle = "#0f172a";
-        ctx.fillRect(14, 14, 120, 10);
+        ctx.fillRect(10, 28, 110, 10);
         ctx.fillStyle = "#10b981";
-        ctx.fillRect(16, 16, 116 * (player.hp / player.maxHp), 6);
+        ctx.fillRect(12, 30, 106 * (player.hp / player.maxHp), 6);
 
         // Sort by Y for 2.5D depth
         const actors = [
@@ -1822,29 +1974,23 @@
         for (const a of actors) {
           const sx = a.x - camX;
           const sy = a.y - (a.z || 0);
-          ctx.fillStyle = "rgba(0,0,0,0.35)";
+          ctx.fillStyle = "rgba(0,0,0,0.4)";
           ctx.beginPath();
-          ctx.ellipse(sx, a.y, 14, 5, 0, 0, Math.PI * 2);
+          ctx.ellipse(sx, a.y, 16, 5, 0, 0, Math.PI * 2);
           ctx.fill();
 
           if (a.isPlayer) {
-            ctx.fillStyle = "#3b82f6";
-            ctx.fillRect(sx - 11, sy - 42, 22, 42);
-            ctx.fillStyle = "#fde047";
-            ctx.fillRect(sx - 8, sy - 40, 16, 10);
-            if (player.atkTimer > 0) {
-              ctx.fillStyle = "#f43f5e";
-              const px = player.atkKind === "spin" ? sx - 26 : sx + (player.dir > 0 ? 10 : -28);
-              const pw = player.atkKind === "spin" ? 52 : 18;
-              ctx.fillRect(px, sy - 30, pw, 8);
-            }
+            const spr = player.atkTimer > 0 ? "dd_hero_punch" : "dd_hero_walk";
+            const moving = input.left || input.right || input.up || input.down;
+            S?.draw(ctx, spr, sx - 18, sy - 46, player.dir < 0, moving ? animTick : 0, 36, 46);
+          } else if (a.boss) {
+            S?.draw(ctx, "dd_boss", sx - 22, sy - 54, a.x > player.x, 0, 44, 54);
           } else {
-            ctx.fillStyle = a.hitFlash > 0 ? "#fff" : a.boss ? "#9333ea" : "#ef4444";
-            const sz = a.boss ? 1.25 : 1;
-            ctx.fillRect(sx - 11 * sz, sy - 42 * sz, 22 * sz, 42 * sz);
+            S?.draw(ctx, "dd_thug", sx - 18, sy - 46, a.x > player.x, animTick, 36, 46);
           }
         }
         fx.draw(camX);
+        draw16BitHud();
       }
     };
   }
@@ -2021,64 +2167,67 @@
       },
 
       draw() {
+        const S = window.RetroSprites;
+        const animTick = Math.floor(appState.elapsedSec * 10);
+
         ctx.fillStyle = "#090418";
         ctx.fillRect(0, 0, W, H);
-        // Starfield
+        // Starfield (0.2x parallax)
         ctx.fillStyle = "#fff";
-        for (let i = 0; i < 36; i++) {
+        for (let i = 0; i < 42; i++) {
           const sx = ((i * 73 - appState.elapsedSec * (30 + (i % 3) * 20)) % W + W) % W;
           const sy = (i * 47) % H;
           ctx.fillRect(sx, sy, 2, 2);
         }
 
+        // Alien Cavern Stalactites & Stalagmites (0.5x parallax)
+        ctx.fillStyle = "#2e1065";
+        for (let i = -1; i < Math.ceil(W / 64) + 2; i++) {
+          const cx = i * 64 - ((appState.elapsedSec * 55) % 64);
+          ctx.beginPath();
+          ctx.moveTo(cx, 0);
+          ctx.lineTo(cx + 32, 34 + (Math.abs(i) % 2) * 14);
+          ctx.lineTo(cx + 64, 0);
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.moveTo(cx, H);
+          ctx.lineTo(cx + 32, H - 30 - (Math.abs(i) % 2) * 14);
+          ctx.lineTo(cx + 64, H);
+          ctx.fill();
+        }
+
         // Fuel bar
         ctx.fillStyle = "#0f172a";
-        ctx.fillRect(14, 14, 110, 10);
+        ctx.fillRect(10, 28, 100, 10);
         ctx.fillStyle = "#00f0ff";
-        ctx.fillRect(16, 16, 106 * (player.fuel / 100), 6);
+        ctx.fillRect(12, 30, 96 * (player.fuel / 100), 6);
 
         // Pickups
         for (const p of pickups) {
           if (p.taken) continue;
-          ctx.fillStyle = "#8b5cf6";
-          ctx.fillRect(p.x - 10, p.y - 10, 20, 20);
-          ctx.fillStyle = "#fff";
-          ctx.font = "bold 10px monospace";
-          ctx.textAlign = "center";
-          ctx.fillText(p.type[0], p.x, p.y + 4);
+          const spr = p.type === "LASER" ? "capsule_r" : "capsule_s";
+          S?.draw(ctx, spr, p.x - 12, p.y - 7, false, 0, 24, 14);
         }
 
-        // Aliens
+        // Xenomorph Drones
         for (const al of aliens) {
-          ctx.fillStyle = "#22c55e";
-          ctx.fillRect(al.x, al.y, al.w, al.h);
-          ctx.fillStyle = "#ef4444";
-          ctx.fillRect(al.x + 4, al.y + 6, 5, 5);
+          S?.draw(ctx, "xenomorph", al.x - 2, al.y - 2, false, animTick, 28, 24);
         }
 
-        // Boss
+        // Bio-Mech Queen Boss
         if (boss.active) {
-          ctx.fillStyle = "#7e22ce";
-          ctx.fillRect(boss.x, boss.y, boss.w, boss.h);
-          ctx.fillStyle = "#f43f5e";
-          ctx.fillRect(boss.x + 12, boss.y + 30, 18, 22);
-          ctx.fillStyle = "#0f172a";
-          ctx.fillRect(W / 2 - 80, 14, 160, 10);
-          ctx.fillStyle = "#a855f7";
-          ctx.fillRect(W / 2 - 78, 16, 156 * (boss.hp / boss.maxHp), 6);
+          S?.draw(ctx, "biomech_boss", boss.x, boss.y, false, 0, boss.w, boss.h);
         }
 
-        // Player
+        // Space Marine with Jetpack Flames
         if (player.invuln <= 0 || Math.floor(player.invuln * 16) % 2 === 0) {
-          ctx.fillStyle = "#e2e8f0";
-          ctx.fillRect(player.x, player.y, player.w, player.h);
-          ctx.fillStyle = "#00f0ff";
-          ctx.fillRect(player.x + 12, player.y + 4, 10, 8);
+          S?.draw(ctx, "marine_jet", player.x - 4, player.y - 2, false, animTick, 32, 30);
         }
 
         for (const b of bullets) {
           ctx.fillStyle = b.color;
-          ctx.fillRect(b.x, b.y - 2, b.w || 8, 4);
+          ctx.fillRect(b.x, b.y - 2, b.w || 10, 4);
         }
         ctx.fillStyle = "#fb7185";
         for (const eb of eBullets) {
@@ -2087,6 +2236,7 @@
           ctx.fill();
         }
         fx.draw(0);
+        draw16BitHud(boss, "BIO-MECH");
       }
     };
   }
