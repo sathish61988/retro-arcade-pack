@@ -554,6 +554,265 @@
     ]
   ], PAL, 2);
 
+  // 6. SUPER JUMPER
+  SPRITES.jumper_run = bakeAnim([
+    [
+      "...RRRRRR...",
+      "..RRRRRRRR..",
+      "..HHHHHHHH..",
+      "..HHKHHKHH..",
+      ".RRRRBBBB...",
+      "DRRBBBBBBHH.",
+      "DR.BBBBBB...",
+      "...NN..NN...",
+      "..YY....YY.."
+    ],
+    [
+      "...RRRRRR...",
+      "..RRRRRRRR..",
+      "..HHHHHHHH..",
+      "..HHKHHKHH..",
+      ".RRRRBBBB...",
+      ".DRBBBBBBHH.",
+      "..RBBBBBB...",
+      "....NNNN....",
+      "...YY..YY..."
+    ]
+  ], PAL, 2);
+
+  SPRITES.jumper_jump = bakeAnim([
+    [
+      "...RRRRRR...",
+      "..HHHHHHHH..",
+      "..HHKHHKHH..",
+      "DRRRRBBBBHH.",
+      "DR..BBBBBB..",
+      "...NN....NN.",
+      "..YY......YY"
+    ]
+  ], PAL, 2);
+
+  SPRITES.goomba = bakeAnim([
+    [
+      "...YYYYYY...",
+      "..YYYYYYYY..",
+      ".YYWWYYWWYY.",
+      ".YYKWYYKWYY.",
+      "..YYYYYYYY..",
+      "...HHHHHH...",
+      "..ZZ....ZZ.."
+    ],
+    [
+      "...YYYYYY...",
+      "..YYYYYYYY..",
+      ".YYWWYYWWYY.",
+      ".YYKWYYKWYY.",
+      "..YYYYYYYY..",
+      "...HHHHHH...",
+      "...ZZ..ZZ..."
+    ]
+  ], PAL, 2);
+
+  SPRITES.q_block = bakeAnim([
+    [
+      "KFFFFFFFFFFK",
+      "FPPPPPPPPPPF",
+      "FPFFFKKFFFPF",
+      "FPFFKWWKFFPF",
+      "FPFFFFKWFFPF",
+      "FPFFFKWFFFPF",
+      "FPFFFFFFFFPF",
+      "FPFFFKWFFFPF",
+      "FPPPPPPPPPPF",
+      "KPPPPPPPPPPK"
+    ],
+    [
+      "KSSSSSSSSSSK",
+      "SFFFFFFFFFFS",
+      "SFFFFKKFFFFS",
+      "SFFFKWWKFFFS",
+      "SFFFFFKWFFFS",
+      "SFFFFKWFFFFS",
+      "SFFFFFFFFFFS",
+      "SFFFFKWFFFFS",
+      "SFFFFFFFFFFS",
+      "KPPPPPPPPPPK"
+    ]
+  ], PAL, 2);
+
+  SPRITES.brick_tile = bakeAnim([
+    [
+      "YYYYKYYYYKYY",
+      "YYYYKYYYYKYY",
+      "KKKKKKKKKKKK",
+      "YYKYYYYKYYYY",
+      "YYKYYYYKYYYY",
+      "KKKKKKKKKKKK",
+      "YYYYKYYYYKYY",
+      "YYYYKYYYYKYY",
+      "KKKKKKKKKKKK"
+    ]
+  ], PAL, 2);
+
+  SPRITES.coin_spin = bakeAnim([
+    [
+      ".FFFF.",
+      "FFSSFF",
+      "FSWWFF",
+      "FSWWFF",
+      "FFSSFF",
+      ".PPPP."
+    ],
+    [
+      "..FF..",
+      ".FSSF.",
+      ".FSWF.",
+      ".FSWF.",
+      ".FSSF.",
+      "..PP.."
+    ]
+  ], PAL, 2);
+
+  // 7. SKY STRIKER 1945 (P-38 LIGHTNING & ENEMIES & BATTLESHIP)
+  SPRITES.p38_jet = bakeAnim([
+    [
+      "..WW........WW..",
+      "..LL...LL...LL..",
+      "..MM..LCCL..MM..",
+      "MMMM..LCCL..MMMM",
+      "LLLLLLLLLLLLLLLL",
+      ".MM..LLLLLL..MM.",
+      ".MM...LLLL...MM.",
+      ".MM...LLLL...MM.",
+      ".MMMMM....MMMMM.",
+      "..KK........KK.."
+    ],
+    [
+      ".WWWW......WWWW.",
+      "..LL...LL...LL..",
+      "..MM..LCCL..MM..",
+      "MMMM..LCCL..MMMM",
+      "LLLLLLLLLLLLLLLL",
+      ".MM..LLLLLL..MM.",
+      ".MM...LLLL...MM.",
+      ".MM...LLLL...MM.",
+      ".MMMMM....MMMMM.",
+      "..KK........KK.."
+    ]
+  ], PAL, 2);
+
+  SPRITES.enemy_plane = bakeAnim([
+    [
+      ".....RRRR.....",
+      "RRRRRRRRRRRRRR",
+      ".DDRRFFFFRRDD.",
+      "...DDRRRRDDD..",
+      ".....RRRR.....",
+      "...RRRRRRRR...",
+      ".....WWWW....."
+    ],
+    [
+      ".....RRRR.....",
+      "RRRRRRRRRRRRRR",
+      ".DDRRFFFFRRDD.",
+      "...DDRRRRDDD..",
+      ".....RRRR.....",
+      "...RRRRRRRR...",
+      "....WWWWWW...."
+    ]
+  ], PAL, 2);
+
+  SPRITES.battleship_boss = bakeAnim([
+    [
+      "......AAAAAAAA......",
+      "....AAMMMMMMMMAA....",
+      "..AAMMAAMMMMAAMMAA..",
+      ".AMMAAKKKKKKKKAAAMA.",
+      "AMMMAAKRFFFFRKAAAMMA",
+      "AMMMAAKRRRRRRKAAAMMA",
+      "AMMMMMMMMMMMMMMMMMMA",
+      ".AAMMAAKKKKKKAAMMAA.",
+      "..AAMMMMMMMMMMMMAA..",
+      "....AAAAAAAAAAAA...."
+    ]
+  ], PAL, 5);
+
+  // 8. KUNG-FU MASTER
+  SPRITES.kf_hero = bakeAnim([
+    [
+      "...ZZZZZZ...",
+      "..HHHHHHHH..",
+      "..HHKHHKHH..",
+      "..WWWWWWWW..",
+      ".HHWWWWWWMM.",
+      "..KKKKKKKK..",
+      "..WWWWWWWW..",
+      "...WW..WW...",
+      "..KK....KK.."
+    ],
+    [
+      "...ZZZZZZ...",
+      "..HHHHHHHH..",
+      "..HHKHHKHH..",
+      "..WWWWWWWW..",
+      "..HHWWWWHH..",
+      "..KKKKKKKK..",
+      "..WWWWWWWW..",
+      "....WWWW....",
+      "...KK..KK..."
+    ]
+  ], PAL, 3);
+
+  SPRITES.kf_kick = bakeAnim([
+    [
+      "...ZZZZZZ.....",
+      "..HHHHHHHH....",
+      "..HHKHHKHH....",
+      "..WWWWWWWW....",
+      "..KKKKKKKKWWWW",
+      "..WWWWWWWWWWWW",
+      "...WW.........",
+      "..KK.........."
+    ]
+  ], PAL, 3);
+
+  SPRITES.kf_knife = bakeAnim([
+    [
+      "...UUUUUU...",
+      "..HHHHHHHH..",
+      "..HHKHHKHH..",
+      "..VVVVVVVV..",
+      ".HHVVVVVVLL.",
+      "..VVVVVVVV..",
+      "...UU..UU...",
+      "..KK....KK.."
+    ],
+    [
+      "...UUUUUU...",
+      "..HHHHHHHH..",
+      "..HHKHHKHH..",
+      "..VVVVVVVV..",
+      "..HHVVVVLL..",
+      "..VVVVVVVV..",
+      "....UUUU....",
+      "...KK..KK..."
+    ]
+  ], PAL, 3);
+
+  SPRITES.kf_boss = bakeAnim([
+    [
+      "...DDDDDD...",
+      "..HHHHHHHH..",
+      "..HHKHHKHH..",
+      ".RRRRRRRRRR.",
+      "HHRRRRRRRRHH",
+      ".KKKKKKKKKK.",
+      ".RRRRRRRRRR.",
+      "..DD....DD..",
+      ".KK......KK."
+    ]
+  ], PAL, 4);
+
   window.RetroSprites = {
     SPRITES,
     draw(ctx, key, x, y, flipX = false, frame = 0, targetW = null, targetH = null) {

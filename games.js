@@ -2359,45 +2359,104 @@
       },
 
       draw() {
-        ctx.fillStyle = "#38bdf8";
+        const S = window.RetroSprites;
+        const animTick = Math.floor(appState.elapsedSec * 9);
+
+        // Blue sky gradient + drifting clouds + parallax green hills
+        const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+        sky.addColorStop(0, "#0284c7");
+        sky.addColorStop(1, "#7dd3fc");
+        ctx.fillStyle = sky;
         ctx.fillRect(0, 0, W, H);
+
+        // Drifting clouds (0.2x parallax)
+        ctx.fillStyle = "#f8fafc";
+        for (let i = -1; i < Math.ceil(W / 150) + 2; i++) {
+          const cx = i * 150 - ((camX * 0.2) % 150) + 25;
+          const cy = 44 + (Math.abs(i) % 2) * 26;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+          ctx.arc(cx + 16, cy - 6, 18, 0, Math.PI * 2);
+          ctx.arc(cx + 32, cy, 14, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Green hills (0.4x parallax)
+        ctx.fillStyle = "#15803d";
+        for (let i = -1; i < Math.ceil(W / 180) + 2; i++) {
+          const hx = i * 180 - ((camX * 0.4) % 180) + 60;
+          ctx.beginPath();
+          ctx.arc(hx, groundY, 72, Math.PI, 0);
+          ctx.fill();
+        }
+
+        // Green Warp Pipes (decorative background landmarks)
+        for (let px = 380; px < goalX - 240; px += 420) {
+          if (px + 40 < camX || px > camX + W) continue;
+          ctx.fillStyle = "#16a34a";
+          ctx.fillRect(px - camX, groundY - 40, 32, 40);
+          ctx.fillStyle = "#22c55e";
+          ctx.fillRect(px - camX - 3, groundY - 48, 38, 12);
+          ctx.strokeStyle = "#052e16";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(px - camX, groundY - 40, 32, 40);
+          ctx.strokeRect(px - camX - 3, groundY - 48, 38, 12);
+        }
+
+        // Textured Brick Ground
         ctx.fillStyle = "#16a34a";
         ctx.fillRect(0, groundY, W, 10);
-        ctx.fillStyle = "#b45309";
+        ctx.fillStyle = "#92400e";
         ctx.fillRect(0, groundY + 10, W, H - groundY);
+        ctx.strokeStyle = "#451a03";
+        ctx.lineWidth = 2;
+        for (let gx = -((camX) % 28); gx < W + 28; gx += 28) {
+          ctx.strokeRect(gx, groundY + 10, 28, 22);
+          ctx.strokeRect(gx + 14, groundY + 32, 28, 22);
+        }
 
-        // Flagpole
+        // End Castle & Flagpole
+        const castleX = goalX + 36 - camX;
+        ctx.fillStyle = "#64748b";
+        ctx.fillRect(castleX, groundY - 76, 68, 76);
+        ctx.fillStyle = "#94a3b8";
+        for (let c = 0; c < 4; c++) ctx.fillRect(castleX + c * 18, groundY - 88, 12, 12);
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(castleX + 24, groundY - 36, 20, 36);
+
         ctx.fillStyle = "#e2e8f0";
-        ctx.fillRect(goalX - camX, groundY - 120, 5, 120);
+        ctx.fillRect(goalX - camX, groundY - 124, 5, 124);
         ctx.fillStyle = "#ef4444";
-        ctx.fillRect(goalX - camX + 5, groundY - 116, 26, 16);
+        ctx.fillRect(goalX - camX + 5, groundY - 120, 26, 16);
 
+        // Textured ? & Masonry Brick Blocks
         for (const b of blocks) {
-          ctx.fillStyle = b.used ? "#64748b" : b.kind === "?" ? "#facc15" : "#c2410c";
-          ctx.fillRect(b.x - camX, b.y, b.w, b.h);
-          ctx.strokeStyle = "#0f172a";
-          ctx.strokeRect(b.x - camX, b.y, b.w, b.h);
+          if (b.x + b.w < camX || b.x > camX + W) continue;
           if (b.kind === "?" && !b.used) {
-            ctx.fillStyle = "#0f172a";
-            ctx.font = "bold 14px monospace";
-            ctx.textAlign = "center";
-            ctx.fillText("?", b.x - camX + 14, b.y + 19);
+            S?.draw(ctx, "q_block", b.x - camX, b.y, false, animTick, b.w, b.h);
+          } else if (b.used) {
+            ctx.fillStyle = "#475569";
+            ctx.fillRect(b.x - camX, b.y, b.w, b.h);
+            ctx.strokeStyle = "#0f172a";
+            ctx.strokeRect(b.x - camX, b.y, b.w, b.h);
+          } else {
+            S?.draw(ctx, "brick_tile", b.x - camX, b.y, false, 0, b.w, b.h);
           }
         }
 
+        // Goomba Enemies
         for (const en of enemies) {
           if (!en.alive) continue;
-          ctx.fillStyle = "#78350f";
-          ctx.fillRect(en.x - camX, en.y, en.w, en.h);
+          S?.draw(ctx, "goomba", en.x - camX - 2, en.y - 2, en.vx > 0, animTick, 26, 24);
         }
 
+        // Caped Jumper Sprite
         if (player.invuln <= 0 || Math.floor(player.invuln * 16) % 2 === 0) {
-          ctx.fillStyle = "#ef4444";
-          ctx.fillRect(player.x - camX, player.y, player.w, player.h);
-          ctx.fillStyle = "#2563eb";
-          ctx.fillRect(player.x - camX, player.y + player.h / 2, player.w, player.h / 2);
+          const spr = !player.grounded ? "jumper_jump" : "jumper_run";
+          S?.draw(ctx, spr, player.x - camX - 3, player.y - 2, player.vx < 0, player.vx !== 0 ? animTick : 0, 28, player.h + 2);
         }
         fx.draw(camX);
+        draw16BitHud();
       }
     };
   }
@@ -2575,54 +2634,58 @@
       },
 
       draw() {
+        const S = window.RetroSprites;
+        const animTick = Math.floor(appState.elapsedSec * 18);
+
+        // Deep Ocean + Scrolling Waves + Tropical Islands
         ctx.fillStyle = "#0369a1";
         ctx.fillRect(0, 0, W, H);
-        // Scrolling ocean lines
-        ctx.fillStyle = "rgba(255,255,255,0.12)";
-        for (let i = 0; i < 12; i++) {
-          const y = ((i * 35 + appState.elapsedSec * 90) % H);
-          ctx.fillRect((i * 53) % W, y, 24, 2);
+
+        // Tropical islands (0.35x scroll)
+        for (let i = 0; i < 3; i++) {
+          const ix = ((i * 190 + 40) % (W - 60));
+          const iy = ((i * 140 + appState.elapsedSec * 45) % (H + 90)) - 60;
+          ctx.fillStyle = "#fde68a";
+          ctx.beginPath();
+          ctx.ellipse(ix, iy, 36, 22, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#16a34a";
+          ctx.beginPath();
+          ctx.ellipse(ix, iy - 3, 24, 14, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Animated ocean whitecaps
+        ctx.fillStyle = "rgba(255,255,255,0.18)";
+        for (let i = 0; i < 16; i++) {
+          const y = ((i * 28 + appState.elapsedSec * 110) % H);
+          ctx.fillRect((i * 67) % W, y, 22, 2);
         }
 
         for (const p of pickups) {
           if (p.taken) continue;
-          ctx.fillStyle = "#facc15";
-          ctx.fillRect(p.x, p.y, p.w, p.h);
-          ctx.fillStyle = "#0f172a";
-          ctx.font = "bold 11px monospace";
-          ctx.textAlign = "center";
-          ctx.fillText("P", p.x + 9, p.y + 13);
+          S?.draw(ctx, "capsule_s", p.x, p.y, false, 0, 22, 14);
         }
 
         for (const en of enemies) {
-          ctx.fillStyle = "#ef4444";
-          ctx.fillRect(en.x, en.y, en.w, en.h);
+          S?.draw(ctx, "enemy_plane", en.x - 2, en.y - 2, false, animTick, 30, 26);
         }
 
         if (boss.active) {
-          ctx.fillStyle = "#475569";
-          ctx.fillRect(boss.x, boss.y, boss.w, boss.h);
-          ctx.fillStyle = "#ef4444";
-          ctx.fillRect(boss.x + 45, boss.y + 20, 20, 20);
-          ctx.fillStyle = "#0f172a";
-          ctx.fillRect(W / 2 - 80, 12, 160, 10);
-          ctx.fillStyle = "#ef4444";
-          ctx.fillRect(W / 2 - 78, 14, 156 * (boss.hp / boss.maxHp), 6);
+          S?.draw(ctx, "battleship_boss", boss.x, boss.y, false, 0, boss.w, boss.h);
         }
 
         if (jet.invuln <= 0 || Math.floor(jet.invuln * 16) % 2 === 0) {
-          ctx.fillStyle = "#e2e8f0";
-          ctx.beginPath();
-          ctx.moveTo(jet.x + 14, jet.y);
-          ctx.lineTo(jet.x + 28, jet.y + 26);
-          ctx.lineTo(jet.x + 14, jet.y + 20);
-          ctx.lineTo(jet.x, jet.y + 26);
-          ctx.closePath();
-          ctx.fill();
+          S?.draw(ctx, "p38_jet", jet.x - 2, jet.y - 2, false, animTick, 32, 30);
+          if (jet.power >= 3) {
+            // Wingman drones
+            S?.draw(ctx, "p38_jet", jet.x - 18, jet.y + 10, false, animTick, 16, 15);
+            S?.draw(ctx, "p38_jet", jet.x + 30, jet.y + 10, false, animTick, 16, 15);
+          }
         }
 
         ctx.fillStyle = "#fde047";
-        for (const b of bullets) ctx.fillRect(b.x - 2, b.y - 6, 4, 10);
+        for (const b of bullets) ctx.fillRect(b.x - 2, b.y - 6, 4, 11);
         ctx.fillStyle = "#fb7185";
         for (const eb of eBullets) {
           ctx.beginPath();
@@ -2630,6 +2693,7 @@
           ctx.fill();
         }
         fx.draw(0);
+        draw16BitHud(boss, "BATTLESHIP");
       }
     };
   }
@@ -2749,38 +2813,65 @@
       },
 
       draw() {
-        ctx.fillStyle = "#451a03";
+        const S = window.RetroSprites;
+        const animTick = Math.floor(appState.elapsedSec * 9);
+
+        // Wooden Dojo Interior + Pillars + Glowing Red Lanterns
+        const wall = ctx.createLinearGradient(0, 0, 0, floorY);
+        wall.addColorStop(0, "#291102");
+        wall.addColorStop(1, "#451a03");
+        ctx.fillStyle = wall;
         ctx.fillRect(0, 0, W, floorY);
-        // Dojo pillars
-        ctx.fillStyle = "#78350f";
-        for (let x = 40; x < W; x += 100) ctx.fillRect(x, 20, 18, floorY - 20);
+
+        // Shoji screen panels
+        ctx.fillStyle = "rgba(254, 240, 138, 0.08)";
+        for (let x = 20; x < W; x += 110) {
+          ctx.fillRect(x, 55, 70, 175);
+        }
+
+        // Carved wooden pillars & glowing lanterns
+        for (let x = 40; x < W; x += 110) {
+          ctx.fillStyle = "#78350f";
+          ctx.fillRect(x, 12, 18, floorY - 12);
+          ctx.fillStyle = "#b45309";
+          ctx.fillRect(x + 3, 12, 5, floorY - 12);
+          // Lantern
+          const sway = Math.sin(appState.elapsedSec * 3 + x) * 2;
+          ctx.fillStyle = "#ef4444";
+          ctx.beginPath();
+          ctx.ellipse(x + 54 + sway, 46, 12, 16, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#fde047";
+          ctx.fillRect(x + 48 + sway, 42, 12, 8);
+        }
+
+        // Tatami floor planks
         ctx.fillStyle = "#b45309";
         ctx.fillRect(0, floorY, W, H - floorY);
+        ctx.fillStyle = "#92400e";
+        ctx.fillRect(0, floorY, W, 4);
 
         // HP bar
         ctx.fillStyle = "#0f172a";
-        ctx.fillRect(14, 14, 120, 10);
+        ctx.fillRect(10, 28, 110, 10);
         ctx.fillStyle = "#f97316";
-        ctx.fillRect(16, 16, 116 * (player.hp / player.maxHp), 6);
+        ctx.fillRect(12, 30, 106 * (player.hp / player.maxHp), 6);
 
         for (const en of enemies) {
-          ctx.fillStyle = en.boss ? "#dc2626" : "#a855f7";
-          ctx.fillRect(en.x, en.y, 24, 46);
+          if (en.boss) {
+            S?.draw(ctx, "kf_boss", en.x - 6, en.y - 4, en.x > player.x, 0, 38, 50);
+          } else {
+            S?.draw(ctx, "kf_knife", en.x - 4, en.y, en.x > player.x, animTick, 32, 46);
+          }
         }
 
         const crouch = input.down && player.grounded;
-        const ph = crouch ? 30 : 46;
-        const py = crouch ? floorY - 30 : player.y;
-        ctx.fillStyle = "#f8fafc";
-        ctx.fillRect(player.x, py, 24, ph);
-        ctx.fillStyle = "#0f172a";
-        ctx.fillRect(player.x, py + ph - 14, 24, 5);
-        if (player.atk > 0) {
-          ctx.fillStyle = "#fbbf24";
-          const ax = player.atkType === "spin" ? player.x - 22 : player.x + (player.dir > 0 ? 22 : -22);
-          ctx.fillRect(ax, py + 10, player.atkType === "spin" ? 68 : 24, 8);
-        }
+        const ph = crouch ? 32 : 46;
+        const py = crouch ? floorY - 32 : player.y;
+        const spr = player.atk > 0 || !player.grounded ? "kf_kick" : "kf_hero";
+        S?.draw(ctx, spr, player.x - 6, py, player.dir < 0, input.left || input.right ? animTick : 0, 38, ph);
         fx.draw(0);
+        draw16BitHud();
       }
     };
   }
@@ -2798,10 +2889,20 @@
 
     const rows = Math.min(7, 4 + stage);
     const cols = 10;
+    const gridStartX = Math.max(16, Math.round((W - cols * 43.5) / 2));
     const colors = ["#ef4444", "#f97316", "#facc15", "#22c55e", "#06b6d4", "#8b5cf6", "#ec4899"];
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        bricks.push({ x: 24 + c * 43.5, y: 42 + r * 20, w: 40, h: 15, color: colors[r % colors.length], alive: true });
+        bricks.push({
+          x: gridStartX + c * 43.5,
+          y: 42 + r * 20,
+          w: 40,
+          h: 15,
+          color: colors[r % colors.length],
+          hp: r === 0 ? 2 : 1,
+          maxHp: r === 0 ? 2 : 1,
+          alive: true
+        });
       }
     }
 
@@ -2889,15 +2990,20 @@
 
           for (const br of bricks) {
             if (br.alive && b.x + b.r > br.x && b.x - b.r < br.x + br.w && b.y + b.r > br.y && b.y - b.r < br.y + br.h) {
-              br.alive = false;
+              br.hp--;
               b.vy = -b.vy;
-              appState.score += 50;
-              audio.sfx("brick");
-              fx.burst(br.x + 20, br.y + 7, br.color, 8);
-              if (Math.random() < 0.2) {
-                const types = ["M", "W", "L"];
-                caps.push({ x: br.x + 12, y: br.y, w: 18, h: 12, type: types[Math.floor(Math.random() * 3)] });
+              if (br.hp <= 0) {
+                br.alive = false;
+                appState.score += 50;
+                fx.burst(br.x + 20, br.y + 7, br.color, 10);
+                if (Math.random() < 0.22) {
+                  const types = ["M", "W", "L"];
+                  caps.push({ x: br.x + 12, y: br.y, w: 20, h: 12, type: types[Math.floor(Math.random() * 3)] });
+                }
+              } else {
+                fx.burst(br.x + 20, br.y + 7, "#fff", 5);
               }
+              audio.sfx("brick");
               updateHudDom();
               break;
             }
@@ -2928,32 +3034,85 @@
       draw() {
         ctx.fillStyle = "#060b19";
         ctx.fillRect(0, 0, W, H);
+
+        // Metallic arcade frame border with rivets
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 6;
+        ctx.strokeRect(3, 3, W - 6, H - 6);
+        ctx.strokeStyle = "#00f0ff";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(7, 7, W - 14, H - 14);
+
+        // 3D beveled glossy bricks with crack state
         for (const br of bricks) {
           if (!br.alive) continue;
           ctx.fillStyle = br.color;
           ctx.fillRect(br.x, br.y, br.w, br.h);
-          ctx.fillStyle = "rgba(255,255,255,0.28)";
+          ctx.fillStyle = "rgba(255,255,255,0.42)";
           ctx.fillRect(br.x, br.y, br.w, 3);
+          ctx.fillRect(br.x, br.y, 3, br.h);
+          ctx.fillStyle = "rgba(0,0,0,0.38)";
+          ctx.fillRect(br.x, br.y + br.h - 3, br.w, 3);
+          ctx.fillRect(br.x + br.w - 3, br.y, 3, br.h);
+          if (br.hp < br.maxHp) {
+            ctx.strokeStyle = "#0f172a";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(br.x + 10, br.y + 2);
+            ctx.lineTo(br.x + 18, br.y + 9);
+            ctx.lineTo(br.x + 26, br.y + 5);
+            ctx.lineTo(br.x + 32, br.y + 13);
+            ctx.stroke();
+          }
         }
+
+        // Falling 3D powerup capsules
         for (const cap of caps) {
-          ctx.fillStyle = "#00f0ff";
+          ctx.fillStyle = cap.type === "L" ? "#f43f5e" : cap.type === "M" ? "#22c55e" : "#00f0ff";
           ctx.fillRect(cap.x, cap.y, cap.w, cap.h);
+          ctx.fillStyle = "rgba(255,255,255,0.45)";
+          ctx.fillRect(cap.x + 2, cap.y + 1, cap.w - 4, 3);
           ctx.fillStyle = "#0f172a";
           ctx.font = "bold 10px monospace";
           ctx.textAlign = "center";
-          ctx.fillText(cap.type, cap.x + 9, cap.y + 10);
+          ctx.fillText(cap.type, cap.x + cap.w / 2, cap.y + 10);
         }
-        ctx.fillStyle = paddle.laser ? "#f43f5e" : "#38bdf8";
+
+        // Chrome laser paddle
+        const pGrad = ctx.createLinearGradient(paddle.x, paddle.y, paddle.x, paddle.y + paddle.h);
+        pGrad.addColorStop(0, "#f8fafc");
+        pGrad.addColorStop(0.5, paddle.laser ? "#f43f5e" : "#38bdf8");
+        pGrad.addColorStop(1, "#1e293b");
+        ctx.fillStyle = pGrad;
         ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(paddle.x, paddle.y, 8, paddle.h);
+        ctx.fillRect(paddle.x + paddle.w - 8, paddle.y, 8, paddle.h);
+
         ctx.fillStyle = "#fde047";
         for (const l of lasers) ctx.fillRect(l.x - 1, l.y - 8, 3, 10);
-        ctx.fillStyle = "#fff";
+
+        // Glowing energy balls + motion trail
         for (const b of balls) {
+          if (!b.stuck) {
+            ctx.globalAlpha = 0.28;
+            ctx.fillStyle = "#00f0ff";
+            ctx.beginPath();
+            ctx.arc(b.x - b.vx * 0.025, b.y - b.vy * 0.025, b.r * 0.9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+          }
+          ctx.fillStyle = "#00f0ff";
           ctx.beginPath();
-          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.arc(b.x, b.y, b.r + 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#fff";
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r - 1, 0, Math.PI * 2);
           ctx.fill();
         }
         fx.draw(0);
+        draw16BitHud();
       }
     };
   }
@@ -2962,10 +3121,10 @@
    * GAME 10: RETRO BLOCK STACK (TETROMINO LINE-CLEAR PUZZLE)
    * ------------------------------------------------------------------------ */
   function makeBlockStackGame(stage) {
+    const fx = makeFxSystem();
     const COLS = 10;
     const ROWS = 20;
     const CELL = 16;
-    const boardX = 160;
     const boardY = 20;
     const targetLines = 6 + stage * 2;
     let linesCleared = 0;
@@ -3039,6 +3198,9 @@
         linesCleared += cleared;
         appState.score += cleared * cleared * 100;
         audio.sfx("line");
+        const bx = Math.round((W - COLS * CELL) / 2 - 42);
+        fx.burst(bx + (COLS * CELL) / 2, boardY + cur.y * CELL, "#00f0ff", 18, 180);
+        fx.popText(bx + (COLS * CELL) / 2, boardY + cur.y * CELL, `${cleared} LINE!`, "#fbbf24");
         updateHudDom();
         if (linesCleared >= targetLines) {
           triggerStageClear();
@@ -3052,8 +3214,20 @@
 
     spawn();
 
+    function drawBevelCell(px, py, size, col) {
+      ctx.fillStyle = col;
+      ctx.fillRect(px, py, size, size);
+      ctx.fillStyle = "rgba(255,255,255,0.42)";
+      ctx.fillRect(px, py, size, 3);
+      ctx.fillRect(px, py, 3, size);
+      ctx.fillStyle = "rgba(0,0,0,0.38)";
+      ctx.fillRect(px, py + size - 3, size, 3);
+      ctx.fillRect(px + size - 3, py, 3, size);
+    }
+
     return {
       update(dt) {
+        fx.update(dt);
         if (!cur) return;
         if (moveRepeat > 0) moveRepeat -= dt;
 
@@ -3091,59 +3265,79 @@
       },
 
       draw() {
+        const boardX = Math.round((W - COLS * CELL) / 2 - 42);
+        const panelX = boardX + COLS * CELL + 16;
+
         ctx.fillStyle = "#070b18";
         ctx.fillRect(0, 0, W, H);
 
         // Grid frame
         ctx.fillStyle = "#0f172a";
         ctx.fillRect(boardX, boardY, COLS * CELL, ROWS * CELL);
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.1)";
+        ctx.lineWidth = 1;
+        for (let r = 1; r < ROWS; r++) {
+          ctx.beginPath();
+          ctx.moveTo(boardX, boardY + r * CELL);
+          ctx.lineTo(boardX + COLS * CELL, boardY + r * CELL);
+          ctx.stroke();
+        }
         ctx.strokeStyle = "#00f0ff";
+        ctx.lineWidth = 2;
         ctx.strokeRect(boardX - 1, boardY - 1, COLS * CELL + 2, ROWS * CELL + 2);
 
         for (let r = 0; r < ROWS; r++) {
           for (let c = 0; c < COLS; c++) {
             if (grid[r][c]) {
-              ctx.fillStyle = grid[r][c];
-              ctx.fillRect(boardX + c * CELL + 1, boardY + r * CELL + 1, CELL - 2, CELL - 2);
+              drawBevelCell(boardX + c * CELL + 1, boardY + r * CELL + 1, CELL - 2, grid[r][c]);
             }
           }
         }
 
         if (cur) {
-          // Ghost piece
+          // Ghost landing preview
           let gy = cur.y;
           while (!collides(cur.m, cur.x, gy + 1)) gy++;
-          ctx.globalAlpha = 0.25;
-          ctx.fillStyle = cur.c;
+          ctx.globalAlpha = 0.28;
           for (let r = 0; r < cur.m.length; r++) {
             for (let c = 0; c < cur.m[r].length; c++) {
-              if (cur.m[r][c]) ctx.fillRect(boardX + (cur.x + c) * CELL + 1, boardY + (gy + r) * CELL + 1, CELL - 2, CELL - 2);
+              if (cur.m[r][c]) {
+                ctx.strokeStyle = cur.c;
+                ctx.strokeRect(boardX + (cur.x + c) * CELL + 2, boardY + (gy + r) * CELL + 2, CELL - 4, CELL - 4);
+              }
             }
           }
           ctx.globalAlpha = 1;
 
           for (let r = 0; r < cur.m.length; r++) {
             for (let c = 0; c < cur.m[r].length; c++) {
-              if (cur.m[r][c]) ctx.fillRect(boardX + (cur.x + c) * CELL + 1, boardY + (cur.y + r) * CELL + 1, CELL - 2, CELL - 2);
+              if (cur.m[r][c]) drawBevelCell(boardX + (cur.x + c) * CELL + 1, boardY + (cur.y + r) * CELL + 1, CELL - 2, cur.c);
             }
           }
         }
 
-        // Next & Lines panel
+        // Framed Next & Lines panel
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(panelX, 24, 84, 78);
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(panelX, 24, 84, 78);
+
         ctx.fillStyle = "#94a3b8";
         ctx.font = "bold 11px monospace";
         ctx.textAlign = "left";
-        ctx.fillText("NEXT", 342, 40);
-        ctx.fillStyle = nextPiece.c;
+        ctx.fillText("NEXT", panelX + 10, 40);
         for (let r = 0; r < nextPiece.m.length; r++) {
           for (let c = 0; c < nextPiece.m[r].length; c++) {
-            if (nextPiece.m[r][c]) ctx.fillRect(342 + c * 14, 52 + r * 14, 12, 12);
+            if (nextPiece.m[r][c]) drawBevelCell(panelX + 12 + c * 14, 50 + r * 14, 12, nextPiece.c);
           }
         }
         ctx.fillStyle = "#fbbf24";
-        ctx.fillText(`LINES`, 342, 130);
+        ctx.fillText("LINES", panelX + 10, 126);
         ctx.font = "bold 16px monospace";
-        ctx.fillText(`${linesCleared}/${targetLines}`, 342, 150);
+        ctx.fillText(`${linesCleared}/${targetLines}`, panelX + 10, 146);
+        fx.draw(0);
+        draw16BitHud();
       }
     };
   }
