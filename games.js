@@ -251,15 +251,61 @@
     }
   }
 
+  function getAdsgramBlockId() {
+    try {
+      const qBlock = new URLSearchParams(window.location.search).get("blockId");
+      if (qBlock && qBlock.trim()) return String(qBlock.trim());
+    } catch (_) {}
+    return String(ADSGRAM_BLOCK_ID);
+  }
+
+  function showRewardedAd(onReward, onError) {
+    const initData = window.Telegram?.WebApp?.initData;
+    if (!initData || typeof initData !== "string" || !initData.trim()) {
+      if (typeof showToast === "function") showToast("Ads are only available inside Telegram.");
+      if (typeof onError === "function") onError(new Error("missing_init_data"));
+      return Promise.resolve(false);
+    }
+    if (!window.Adsgram || typeof window.Adsgram.init !== "function") {
+      if (typeof showToast === "function") showToast("Ads are currently unavailable. Try again in a moment.");
+      if (typeof onError === "function") onError(new Error("adsgram_unavailable"));
+      return Promise.resolve(false);
+    }
+    try {
+      const controller = window.Adsgram.init({ blockId: getAdsgramBlockId() });
+      if (!controller || typeof controller.show !== "function") {
+        throw new Error("adsgram_controller_invalid");
+      }
+      return Promise.resolve(controller.show())
+        .then((result) => {
+          if (result && result.done === false) {
+            if (typeof onError === "function") onError(new Error("ad_skipped"));
+            return false;
+          }
+          if (typeof onReward === "function") onReward(result);
+          return true;
+        })
+        .catch((err) => {
+          console.error(err);
+          const msg = err?.description
+            ? `⏳ ${err.description}`
+            : "Ads are currently unavailable. Try again in a moment.";
+          if (typeof showToast === "function") showToast(msg);
+          if (typeof onError === "function") onError(err);
+          return false;
+        });
+    } catch (err) {
+      console.error(err);
+      if (typeof showToast === "function") showToast("Ads are currently unavailable. Try again in a moment.");
+      if (typeof onError === "function") onError(err);
+      return Promise.resolve(false);
+    }
+  }
+
   // Transition-only AdsGram hook (zero mid-gameplay ads)
   function showTransitionAd(onComplete) {
     if (appState.adBusy) return;
     appState.adBusy = true;
-
-    const isLocal =
-      location.protocol === "file:" ||
-      location.hostname === "localhost" ||
-      location.hostname === "127.0.0.1";
 
     let finished = false;
     let timer = null;
@@ -271,14 +317,15 @@
       onComplete();
     };
 
-    if (isLocal || !window.Adsgram) {
+    const initData = window.Telegram?.WebApp?.initData;
+    if (!initData || typeof initData !== "string" || !initData.trim() || !window.Adsgram || typeof window.Adsgram.init !== "function") {
       finishOnce();
       return;
     }
 
     timer = window.setTimeout(finishOnce, 4500);
     try {
-      const adController = window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID });
+      const adController = window.Adsgram.init({ blockId: getAdsgramBlockId() });
       if (adController && typeof adController.show === "function") {
         adController.show().then(finishOnce).catch(finishOnce);
       } else {
