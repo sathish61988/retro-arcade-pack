@@ -120,13 +120,13 @@
   const GAME_MAP = Object.fromEntries(GAMES.map((g) => [g.id, g]));
 
   /* ============================================================================
-   * 2. TAPZONE FIREBASE RTDB, REFERRAL (+250), ADSGRAM (63871) & TELEGRAM
+   * 2. TAPZONE FIREBASE RTDB, REFERRAL (+250), ADSGRAM (64076) & TELEGRAM
    * ========================================================================== */
   const FIREBASE_DB_URL = "https://tapzone-arcade-default-rtdb.asia-southeast1.firebasedatabase.app";
   const FIREBASE_APP_CDN = "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js";
   const FIREBASE_DB_CDN = "https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js";
   const ECON_APP_NAME = "tapzone-economy";
-  const ADSGRAM_BLOCK_ID = "63871";
+  const ADSGRAM_BLOCK_ID = "64076";
   const tg = window.Telegram && window.Telegram.WebApp;
 
   try {
