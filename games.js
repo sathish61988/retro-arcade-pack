@@ -147,11 +147,17 @@
     }
     try {
       const qUid = new URLSearchParams(window.location.search).get("uid");
-      if (qUid && qUid.trim()) return qUid.trim();
-      const cached = localStorage.getItem("tz_verified_uid");
-      if (cached && cached.trim()) return cached.trim();
+      if (qUid && qUid.trim() && qUid.trim() !== "guest_browser") {
+        try { localStorage.setItem("tz_uid", qUid.trim()); } catch (_) {}
+        return qUid.trim();
+      }
+      const cached = localStorage.getItem("tz_verified_uid") || localStorage.getItem("tz_uid");
+      if (cached && cached.trim() && cached.trim() !== "guest_browser") return cached.trim();
+      const generated = "web_" + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem("tz_uid", generated);
+      return generated;
     } catch (_) {}
-    return "guest_browser";
+    return "web_" + Math.random().toString(36).slice(2, 10);
   }
 
   const playerUid = resolvePlayerUid();
@@ -282,6 +288,7 @@
           if (tx && tx.committed) {
             db.ref(`users/${referredBy}/coins`).transaction((c) => (typeof c === "number" ? c : 0) + 250).catch(() => {});
             db.ref(`users/${referredBy}/referralsCount`).transaction((n) => (typeof n === "number" ? n : 0) + 1).catch(() => {});
+            db.ref(`users/${referredBy}/creditedReferrals`).transaction((n) => (typeof n === "number" ? n : 0) + 1).catch(() => {});
             showToast("🎉 Referral Bonus +250 🪙 unlocked!");
           }
         }
