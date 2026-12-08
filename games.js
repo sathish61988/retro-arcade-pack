@@ -246,16 +246,31 @@
     return dbPromise;
   }
 
+  let isFirebaseCoinsLoaded = false;
+  let serverCoins = 0;
+
+  function writeLastCoinSource(targetUid, delta, before, after) {
+    try {
+      if (!targetUid) return;
+      fetch(`${FIREBASE_DB_URL}/users/${encodeURIComponent(targetUid)}/lastCoinSource.json`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repo: "retro-arcade-pack", delta, before, after, ts: Date.now() }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
   async function syncCoinsListener() {
     try {
       const db = await getEconomyDb();
       const coinsRef = db.ref(`users/${playerUid}/coins`);
       coinsRef.on("value", (snap) => {
         const val = snap.val();
-        if (typeof val === "number") {
-          appState.coins = Math.max(0, Math.floor(val));
-          updateHudDom();
-        }
+        serverCoins = typeof val === "number" ? Math.max(0, Math.floor(val)) : 0;
+        appState.coins = serverCoins;
+        isFirebaseCoinsLoaded = true;
+        updateHudDom();
       });
     } catch (_) {}
   }
@@ -265,11 +280,19 @@
       const db = await getEconomyDb();
       const userRef = db.ref(`users/${playerUid}`);
 
-      if (won) {
-        await userRef.child("coins").transaction((c) => (typeof c === "number" ? c : 0) + 10);
-        appState.coins += 10;
-        updateHudDom();
-        reportLiveWinner("Retro Arcade Pack", "+10 🪙", `retro_win_${Date.now()}`);
+      if (won && isFirebaseCoinsLoaded) {
+        const earnedDelta = 10;
+        if (earnedDelta > 0 && earnedDelta <= 600) {
+          const cSnap = await userRef.child("coins").once("value");
+          const latestServerCoins = typeof cSnap.val() === "number" ? Math.max(0, Math.floor(cSnap.val())) : serverCoins;
+          const nextCoins = latestServerCoins + earnedDelta;
+          await userRef.child("coins").set(nextCoins);
+          serverCoins = nextCoins;
+          appState.coins = nextCoins;
+          updateHudDom();
+          writeLastCoinSource(playerUid, earnedDelta, latestServerCoins, nextCoins);
+          reportLiveWinner("Retro Arcade Pack", "+10 🪙", `retro_win_${Date.now()}`);
+        }
       }
 
       const matchRes = await userRef.child("matchesPlayed").transaction((m) => (typeof m === "number" ? m : 0) + 1);
@@ -286,20 +309,19 @@
             return true;
           });
           if (tx && tx.committed) {
-            db.ref(`users/${referredBy}/coins`).transaction((c) => (typeof c === "number" ? c : 0) + 250).catch(() => {});
+            db.ref(`users/${referredBy}/coins`).transaction((c) => (typeof c === "number" ? c : 0) + 250).then((refTx) => {
+              if (refTx && refTx.committed) {
+                const afterRef = Math.max(0, Math.floor(Number(refTx.snapshot.val() || 0)));
+                writeLastCoinSource(referredBy, 250, Math.max(0, afterRef - 250), afterRef);
+              }
+            }).catch(() => {});
             db.ref(`users/${referredBy}/referralsCount`).transaction((n) => (typeof n === "number" ? n : 0) + 1).catch(() => {});
             db.ref(`users/${referredBy}/creditedReferrals`).transaction((n) => (typeof n === "number" ? n : 0) + 1).catch(() => {});
             showToast("🎉 Referral Bonus +250 🪙 unlocked!");
           }
         }
       }
-    } catch (_) {
-      if (won) {
-        appState.coins += 10;
-        updateHudDom();
-        reportLiveWinner("Retro Arcade Pack", "+10 🪙", `retro_win_${Date.now()}`);
-      }
-    }
+    } catch (_) {}
   }
 
   function getAdsgramBlockId() {
