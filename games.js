@@ -156,6 +156,48 @@
 
   const playerUid = resolvePlayerUid();
   let dbPromise = null;
+  const WINNERS_RTDB_URL = "https://tapzone-arcade-default-rtdb.asia-southeast1.firebasedatabase.app/winners.json";
+  const _reportedWinKeys = new Set();
+  function getPlayerDisplayName() {
+    try {
+      const q = new URLSearchParams(window.location.search).get("uname");
+      if (q && q.trim()) {
+        const clean = q.trim().slice(0, 24);
+        try { localStorage.setItem("tz_verified_name", clean); } catch (_) {}
+        return clean;
+      }
+    } catch (_) {}
+    try {
+      const tgFirst = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name;
+      if (tgFirst && String(tgFirst).trim()) return String(tgFirst).trim().slice(0, 24);
+    } catch (_) {}
+    try {
+      const lsName = localStorage.getItem("tz_verified_name");
+      if (lsName && lsName.trim() && lsName.trim() !== "Explorer") return lsName.trim().slice(0, 24);
+    } catch (_) {}
+    return "Player";
+  }
+  function reportLiveWinner(gameTitle, rewardText, eventKey) {
+    try {
+      if (!rewardText) return;
+      if (eventKey) {
+        if (_reportedWinKeys.has(eventKey)) return;
+        _reportedWinKeys.add(eventKey);
+      }
+      fetch(WINNERS_RTDB_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: getPlayerDisplayName(),
+          game: gameTitle,
+          reward: String(rewardText).trim(),
+          uid: playerUid,
+          ts: Date.now(),
+        }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch (_) {}
+  }
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {
@@ -221,6 +263,7 @@
         await userRef.child("coins").transaction((c) => (typeof c === "number" ? c : 0) + 10);
         appState.coins += 10;
         updateHudDom();
+        reportLiveWinner("Retro Arcade Pack", "+10 🪙", `retro_win_${Date.now()}`);
       }
 
       const matchRes = await userRef.child("matchesPlayed").transaction((m) => (typeof m === "number" ? m : 0) + 1);
@@ -247,6 +290,7 @@
       if (won) {
         appState.coins += 10;
         updateHudDom();
+        reportLiveWinner("Retro Arcade Pack", "+10 🪙", `retro_win_${Date.now()}`);
       }
     }
   }
